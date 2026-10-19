@@ -7,14 +7,17 @@ core_proxies:
   - name: raiden
     domain: raiden.local.nottyxton.net
     target: "{{ hostvars['raiden'].ansible_host }}:8006"
+    scheme: https
     auth_policy: two_factor
   - name: motherbase
     domain: motherbase.local.nottyxton.net
     target: "{{ hostvars['motherbase'].ansible_host }}:443"
+    scheme: https
     auth_policy: two_factor
   - name: unifi
     domain: unifi.local.nottyxton.net
     target: "{{ hostvars['ufi-ucg-m'].ansible_host }}:443"
+    scheme: https
     auth_policy: two_factor
   - name: dockge
     domain: dockge.local.nottyxton.net
@@ -83,8 +86,8 @@ core_proxies:
     domain: sab.local.nottyxton.net
     target: "{{ hostvars['media-proc-01'].ansible_host }}:8080"
     auth_policy: one_factor
-  - name: rtdclient
-    domain: rtdc.local.nottyxton.net
+  - name: rdtclient
+    domain: rdtc.local.nottyxton.net
     target: "{{ hostvars['media-proc-01'].ansible_host }}:6500"
     auth_policy: one_factor
 
