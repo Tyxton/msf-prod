@@ -28,7 +28,6 @@ services:
               count: 1
               capabilities: [gpu]
 
-
   seerr:
     image: ghcr.io/seerr-team/seerr:latest
     init: true
