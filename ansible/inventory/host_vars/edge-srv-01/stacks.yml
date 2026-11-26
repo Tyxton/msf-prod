@@ -16,7 +16,7 @@ stacks:
     features: []
     exclude_features: ['tz']
     env:
-      HOST_IP: "{{ edge_srv_01_ip }}"
+      HOST_IP: "{{ hostvars['edge-srv-01'].ansible_host }}"
       CF_TOKEN: "{{ vault_cloudflare_edge_token }}"
       AUTHELIA_JWT: "{{ vault_authelia_jwt_secret }}"
       AUTHELIA_SESSION: "{{ vault_authelia_session_secret }}"

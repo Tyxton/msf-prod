@@ -7,4 +7,4 @@ curl -H "X-Auth-Token: {{ vault_render_token }}" \
 
 rsync -avz -e "ssh -p 2222 -i /root/.ssh/ops_core_key" \
     /tmp/msf-render.png \
-    root@{{ edge_srv_01_ip }}:{{ docker_dir }}/nginx/www-nottyxton-net/config/www/metrics/msf-metrics.png
+    root@{{ hostvars['edge-srv-01'].ansible_host }}:{{ docker_dir }}/nginx/www-nottyxton-net/config/www/metrics/msf-metrics.png

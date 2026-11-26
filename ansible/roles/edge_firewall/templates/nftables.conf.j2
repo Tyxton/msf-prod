@@ -11,15 +11,15 @@ table inet filter {
         iif lo accept
 
         # Storage Traffic
-        iifname "{{ storage_interface }}" accept
+        iifname {{ storage_interface }} accept
 
         # DNS
         tcp dport 53 accept
         udp dport 53 accept
 
         # NFS / RPC
-        ip saddr "{{ hostvars['motherbase'].ansible_host }}" tcp dport { 111, 2049 } accept
-        ip saddr "{{ hostvars['motherbase'].ansible_host }}" udp dport { 111, 2049 } accept
+        ip saddr {{ hostvars['motherbase'].ansible_host }} tcp dport { 111, 2049 } accept
+        ip saddr {{ hostvars['motherbase'].ansible_host }} udp dport { 111, 2049 } accept
 
         # ICMP/Ping
         ip protocol icmp accept
@@ -29,30 +29,34 @@ table inet filter {
         tcp dport { 80, 443 } accept
 
         # SSH Access
-        {% for ip in firewall_ssh_ips %}
-        ip saddr "{{ ip }}" tcp dport 2222 accept
-        {% endfor %}
-        ip saddr "{{ hostvars['ops-core-01'].ansible_host }}" tcp dport 2222 accept
+{% for ip in firewall_ssh_ips %}
+        ip saddr {{ ip }} tcp dport 2222 accept
+{% endfor %}
+        ip saddr {{ hostvars['ops-core-01'].ansible_host }} tcp dport 2222 accept
 
         tcp dport 2424 accept
 
-        ip saddr "{{ vpn_clients_subnet }}" tcp dport 2222 accept
+        ip saddr {{ vpn_clients_subnet }} tcp dport 2222 accept
 
         # Untrusted Access
-        ip saddr "{{ untrusted_subnet }}" accept
+        ip saddr {{ untrusted_subnet }} accept
         
         # Hytale
         udp dport { 5520, 5533 } accept
-       
+
+        # Mincraft
+        tcp dport {{ vault_mcv_port }} accept
+        udp dport {{ vault_mcv_port }} accept
+
         # Crowdsec Server
-        ip saddr "{{ hostvars['ops-core-01'].ansible_host }}" tcp dport 8085 accept
-        ip saddr "{{ hostvars['ops-core-01'].ansible_host }}" tcp dport 7422 accept
+        ip saddr {{ hostvars['ops-core-01'].ansible_host }} tcp dport 8085 accept
+        ip saddr {{ hostvars['ops-core-01'].ansible_host }} tcp dport 7422 accept
 
         # VPN Client Rules (MGMT)
-        ip saddr "{{ vpn_clients_subnet }}" tcp dport { 3000, 5200, 5300, 80, 443 } accept
+        ip saddr {{ vpn_clients_subnet }} tcp dport { 3000, 5200, 5300, 80, 443 } accept
 
         # Dockge Agent
-        ip saddr "{{ hostvars['ops-core-01'].ansible_host }}" tcp dport 5001 accept
+        ip saddr {{ hostvars['ops-core-01'].ansible_host }} tcp dport 5001 accept
     }
 
     chain forward {
