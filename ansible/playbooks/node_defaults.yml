@@ -1,0 +1,7 @@
+- name: Configure Node Defaults
+  hosts: lxc_nodes:vm_nodes:fob_portal
+  roles: 
+    - node_defaults
+  tags:
+    - bootstrap
+    - defaults

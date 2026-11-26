@@ -2,9 +2,13 @@
   ansible.builtin.set_fact:
     active_features: "{{ (default_stack_features + (stack_item.features | default([]))) | difference(stack_item.exclude_features | default([])) | unique }}"
 
-- name: Initialize feature_based_vars
+- name: Initialize feature_based_vars with global defaults
   ansible.builtin.set_fact:
-    feature_based_vars: {}
+    feature_based_vars:
+      TZ: "{{ tz }}"
+      DOCKER_DIR: "{{ docker_dir }}"
+# setting the global defaults here is fine, if it's not called in the .env
+# file it will automatically be excluded, this saves a seperate exclusion step
 
 - name: Build feature_based_vars for {{ stack_item.name }}
   ansible.builtin.set_fact:
@@ -21,6 +25,35 @@
     patterns: "compose.yml"
   register: compose_files
 
+- name: Inject PUID and PGID for single user stacks
+  ansible.builtin.set_fact:
+    feature_based_vars: >-
+      {%- if stack_item.user is defined and stack_item.user in (system_uids | default({})) -%}
+        {%- set u = stack_item.user -%}
+        {%- set grp = (system_shared_group_map | default({})).get(u, u) -%}
+        {%- set gid = system_gids.get(grp, system_uids.get(grp, system_uids[u])) -%}
+        {{ feature_based_vars | combine({'PUID': system_uids[u], 'PGID': gid}, recursive=True) }}
+      {%- else -%}
+        {{ feature_based_vars }}
+      {%- endif -%}
+
+- name: Inject PUID and PGID for multi-user stacks
+  ansible.builtin.set_fact:
+    feature_based_vars: >-
+      {%- set extra = {} -%}
+      {%- for role, uname in (stack_item.users | default({}) | dictsort) -%}
+        {%- if uname in (system_uids | default({})) -%}
+          {%- set prefix = role | upper -%}
+          {%- set grp = (system_shared_group_map | default({})).get(uname, uname) -%}
+          {%- set gid = system_gids.get(grp, system_uids.get(grp, system_uids[uname])) -%}
+          {%- set _ = extra.update({
+            prefix ~ '_PUID': system_uids[uname],
+            prefix ~ '_PGID': gid
+          }) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ feature_based_vars | combine(extra, recursive=True) }}
+
 - name: Inject dynamic .env files
   ansible.builtin.template:
     src: "env.j2"
@@ -35,8 +68,39 @@
   loop: "{{ compose_files.files }}"
   when: "(item.path | dirname + '/.env') is exists"
 
+- name: Ensure stack directories exist with usermapping
+  ansible.builtin.file:
+    path: "{{ item.path if item is mapping else item }}"
+    state: directory
+    owner: >-
+      {%- set fallback_user = stack_item.user if (stack_item.user is defined and stack_item.user in (system_uids | default({}))) else none -%}
+      {%- if item is mapping and item.uid is defined -%}
+        {{ item.uid }}
+      {%- elif item is mapping and item.user is defined and item.user in (system_uids | default({})) -%}
+        {{ system_uids[item.user] }}
+      {%- elif fallback_user is not none -%}
+        {{ system_uids[fallback_user] }}
+      {%- else -%}
+        0
+      {%- endif -%}
+    group: >-
+      {%- set fallback_user = stack_item.user if (stack_item.user is defined and stack_item.user in (system_uids | default({}))) else none -%}
+      {%- set target_user = item.user if (item is mapping and item.user is defined and item.user in (system_uids | default({}))) else fallback_user -%}
+      {%- if item is mapping and item.gid is defined -%}
+        {{ item.gid }}
+      {%- elif target_user is not none -%}
+        {%- set grp = (system_shared_group_map | default({})).get(target_user, target_user) -%}
+        {{ system_gids.get(grp, system_uids.get(grp, system_uids[target_user])) }}
+      {%- else -%}
+        0
+      {%- endif -%}
+    mode: "{{ item.mode if (item is mapping and item.mode is defined) else '0755' }}"
+  become: true
+  loop: "{{ stack_item.dirs | default([]) }}"
+
 - name: "Deploy docker stack {{ stack_item.name }}"
   community.docker.docker_compose_v2:
     project_src: "/opt/stacks/{{ stack_item.name }}"
     state: present
     remove_orphans: true
+  ignore_errors: "{{ ansible_check_mode }}"

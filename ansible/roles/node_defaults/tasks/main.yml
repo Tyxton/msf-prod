@@ -1,0 +1,2 @@
+- name: Configure Node Users
+  ansible.builtin.include_tasks: users.yml

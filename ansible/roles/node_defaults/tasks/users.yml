@@ -1,0 +1,78 @@
+- name: Build user definitions from system_uids and overrides
+  ansible.builtin.set_fact:
+    _all_resolved_users: >-
+      {%- set out = [] -%}
+      {%- for uname, uid in (system_uids | default({}) | dictsort) -%}
+        {%- set shared_grp = (system_shared_group_map | default({})).get(uname, uname) -%}
+        {%- set base = {
+          'name': uname,
+          'uid': uid,
+          'group': shared_grp,
+          'groups': [],
+          'shell': '/usr/sbin/nologin',
+          'create_home': false
+        } -%}
+        {%- set ovr = (system_user_overrides | default({})).get(uname, {}) -%}
+        {%- set _ = out.append(base | combine(ovr, recursive=False)) -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Determine required usernames for host
+  ansible.builtin.set_fact:
+    _required_usernames: >-
+      {%- set host_stacks_list = stacks | default([]) -%}
+      {%- set single_users = host_stacks_list | map(attribute='user', default=omit) | select('defined') | list -%}
+      {%- set multi_users = [] -%}
+      {%- for s in host_stacks_list -%}
+        {%- for _role, uname in (s.users | default({}) | dictsort) -%}
+          {%- set _ = multi_users.append(uname) -%}
+        {%- endfor -%}
+      {%- endfor -%}
+      {{
+        (['msf-tyx', 'auto-ansible'] + single_users + multi_users + (host_service_users | default([])))
+        | unique
+        | list
+      }}
+
+- name: Filter resolved users for this host
+  ansible.builtin.set_fact:
+    _host_users: "{{ _all_resolved_users | selectattr('name', 'in', _required_usernames) | list }}"
+
+- name: Filter resolved groups for this host
+  ansible.builtin.set_fact:
+    _host_groups: >-
+      {%- set needed = [] -%}
+      {%- for u in _host_users -%}
+        {%- set _ = needed.append(u.group) -%}
+        {%- for g in (u.groups | default([])) -%}
+          {%- set _ = needed.append(g) -%}
+        {%- endfor -%}
+      {%- endfor -%}
+      {%- set resolved = [] -%}
+      {%- for gname in (needed | unique | list) -%}
+        {%- if gname in (system_gids | default({})) -%}
+          {%- set _ = resolved.append({'name': gname, 'gid': system_gids[gname]}) -%}
+        {%- elif gname in (system_uids | default({})) -%}
+          {%- set _ = resolved.append({'name': gname, 'gid': system_uids[gname]}) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ resolved }}
+
+- name: Ensure required host groups exist
+  ansible.builtin.group:
+    name: "{{ item.name }}"
+    gid: "{{ item.gid }}"
+    state: present
+  loop: "{{ _host_groups }}"
+
+- name: Ensure required host users exist
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    uid: "{{ item.uid }}"
+    group: "{{ item.group }}"
+    groups: "{{ item.groups }}"
+    append: true
+    shell: "{{ item.shell }}"
+    create_home: "{{ item.create_home }}"
+    state: present
+  loop: "{{ _host_users }}"

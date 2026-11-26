@@ -1,0 +1,99 @@
+system_gids:
+  # Shared Capability Groups (2000-2099)
+  net: 2000
+  itim: 2001
+  media: 2010
+  web: 2070
+  feeds: 2079
+  games: 2080
+
+  # Dedicated Primary Groups (matching PUIDs)
+  msf-tyx: 1000
+  auto-ansible: 1100
+  net-dns: 3001
+  net-proxy: 3002
+  net-unifi: 3003
+  net-vpn: 3004
+  itim-agg: 3030
+  itim-push: 3031
+  itim-proc: 3032
+  itim-alloy: 3033
+  home-hass: 3060
+  home-homepage: 3061
+  home-vw: 3062
+  media-srv: 3100
+  media-proc: 3101
+  media-acq: 3102
+  cloud-immich: 3110
+  web-srv: 3200
+  feeds-acq: 3210
+  comms-ntfy: 3220
+  games-mc1: 3800
+  games-hytale: 3820
+
+system_uids:
+  # Human Users (1000-1099)
+  msf-tyx: 1000
+
+  # IaC + CI/CD (1100-1999)
+  auto-ansible: 1100
+
+  # Core Infra / Network (3000-3029)
+  net-dns: 3001
+  net-proxy: 3002
+  net-unifi: 3003
+  net-vpn: 3004
+
+  # Observability (3030-3059)
+  itim-agg: 3030
+  itim-push: 3031
+  itim-proc: 3032
+  itim-alloy: 3033
+
+  # Home, Identity (3060-3099)
+  home-hass: 3060
+  home-homepage: 3061
+  home-vw: 3062
+
+  # Media (3100-3199)
+  media-srv: 3100
+  media-proc: 3101
+  media-acq: 3102
+  cloud-immich: 3110
+
+  # Edge, Web, Comms (3200-3299)
+  web-srv: 3200
+  feeds-acq: 3210
+  comms-ntfy: 3220
+
+  # Games / High Churn (3800-3899)
+  games-mc1: 3800
+  games-hytale: 3820
+
+# This only lists exceptions for non-standard users
+# Defaults are nologin/no-home/dedicated-group
+system_user_overrides:
+  msf-tyx:
+    shell: /bin/bash
+    create_home: true
+    groups:
+      - sudo
+  auto-ansible:
+    shell: /bin/sh
+
+system_shared_group_map:
+  net-dns: net
+  net-proxy: net
+  net-unifi: net
+  net-vpn: net
+  itim-agg: itim
+  itim-push: itim
+  itim-proc: itim
+  itim-alloy: itim
+  media-srv: media
+  media-proc: media
+  media-acq: media
+  web-srv: web
+  feeds-acq: feeds
+  games-mc1: games
+  games-hytale: games
